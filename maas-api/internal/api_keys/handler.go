@@ -239,6 +239,13 @@ func (req *CreateAPIKeyRequest) bindAttribution(username string) bool {
 // Per "Keys Shown Only Once": key is returned ONCE at creation and never again.
 // Users can only create keys for themselves - the key inherits the user's groups.
 func (h *Handler) CreateAPIKey(c *gin.Context) {
+	// Preserve the dogfood registry's restriction on child keys.
+	auth := strings.Fields(c.GetHeader("Authorization"))
+	if len(auth) >= 2 && strings.EqualFold(auth[0], "Bearer") && strings.HasPrefix(auth[1], KeyPrefix) {
+		h.recordTokenMint(h.service.GetTenantName(), "rejected")
+		c.JSON(http.StatusForbidden, gin.H{"error": "API keys cannot create API keys"})
+		return
+	}
 	var req CreateAPIKeyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
